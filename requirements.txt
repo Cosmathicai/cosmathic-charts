@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+requests
+pandas
+numpy
+cryptography
+skyfield
+websockets
+pydantic
+tzdata
