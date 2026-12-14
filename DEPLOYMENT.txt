@@ -1,0 +1,10 @@
+COSMATHIC TRADER V8.9.3 — cloud validation
+Replace cosmathic_app.py only; supplied core is unchanged V8.9.2 core.
+Set environment variables in the cloud service:
+COSMATHIC_HTTPS=1
+COSMATHIC_TRUSTED_ORIGINS=https://devcharts.cosmathic.ai
+COSMATHIC_COOKIE_NAME=cosmathic_dev_session
+COSMATHIC_PERF_MODE=stdout
+Run one worker and one replica for validation, e.g.:
+python -m uvicorn cosmathic_app:app --host 0.0.0.0 --port 8001 --workers 1
+Use the actual service port if different. Enable proxy WebSocket upgrades and preserve public Host; configure trusted proxy forwarding at infrastructure level. Allow outbound TLS to api-feed.dhan.co:443. Re-login after restart. Check /ws/live HTTP 101 and server logs for origin rejection, missing session, accepted socket and Dhan upstream connection. Never log token or cookie values. Multi-worker production requires separate session/feed architecture; this patch does not implement it.
