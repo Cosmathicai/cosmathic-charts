@@ -180,3 +180,44 @@ def participation_signal(delta, previous_range, vix_change):
     signal = None if v is None else 'Rangebound' if abs(v)<=1.5 else 'Mildly Bearish' if 1.5<v<=3 else 'Mildly Bullish' if -3<=v< -1.5 else 'Bearish' if v>3 else 'Bullish'
     return dict(signal=signal,bias=bias,vix_change=v)
 # ==================== END FUTURES PREMIUM SIGNAL ====================
+
+# OI VECTOR: identical strike basket for both observations.
+def oi_vector_metrics(rows, strikes):
+    import math
+    if len(strikes)!=11 or any(k not in rows for k in strikes): return None
+    ce=sum(rows[k][0] for k in strikes); pe=sum(rows[k][1] for k in strikes)
+    if min(ce,pe)<=0: return None
+    gc=sum(k*rows[k][0] for k in strikes)/ce
+    gp=sum(k*rows[k][1] for k in strikes)/pe
+    return dict(ce=gc,pe=gp,oib=100*(pe-ce)/(pe+ce),equilibrium=(gc+gp)/2,spread=gc-gp)
+
+def oi_vector_point(current, previous, rows, old, strikes):
+    m=oi_vector_metrics(rows,strikes)
+    if m is None: return None
+    prior=oi_vector_metrics(old,strikes)
+    m.update(spot=current,bias='CE' if current>m['equilibrium'] else 'PE' if current<m['equilibrium'] else 'NEUTRAL',ce_delta=None,pe_delta=None,oib_delta=None)
+    if prior is not None and previous is not None:
+        for k in ('ce','pe','oib'): m[k+'_delta']=m[k]-prior[k]
+    return m
+
+# ==================== TRIGON ====================
+def trigon_math(pairs, method="quadratic"):
+    import math
+    from statistics import median
+    if len(pairs)!=5 or any(len(pair)!=2 or any(not math.isfinite(v) or v<=0 for v in pair) for pair in pairs):
+        raise ValueError('Five complete positive premium pairs required')
+    methods={"quadratic":lambda ce,pe:math.hypot(ce,pe)/math.sqrt(2), "projection":lambda ce,pe:(ce+pe)/2, "geometric":lambda ce,pe:math.sqrt(ce*pe)}
+    if method not in methods: raise ValueError("Invalid TRIGON base method")
+    base=median(methods[method](ce,pe) for ce,pe in pairs)
+    return base, trigon_targets(base, 'arithmetic')
+
+def trigon_targets(base, method='arithmetic'):
+    import math
+    if not math.isfinite(base) or base<=0:
+        raise ValueError('Positive finite TRIGON base required')
+    if method=='arithmetic':
+        return {**{f'T{i}':base*(1+.135*i) for i in range(1,5)}, **{f'D{i}':base*(1-.135*i) for i in range(1,5)}}
+    ratios={'geometric':math.sqrt(1.5), 'compact':1.5**.25}
+    if method not in ratios: raise ValueError('Invalid TRIGON target method')
+    q=ratios[method]
+    return {**{f'T{i}':base*q**i for i in range(1,5)}, **{f'D{i}':base/q**i for i in range(1,5)}}

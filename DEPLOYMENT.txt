@@ -1,10 +1,55 @@
-COSMATHIC TRADER V8.9.3 — cloud validation
-Replace cosmathic_app.py only; supplied core is unchanged V8.9.2 core.
-Set environment variables in the cloud service:
+COSMATHIC TRADER — Version 2 cloud handover
+Application: V9.0-dev22 (HELIX and chart label positioning update)
+Previous cloud release: V8.9.3
+
+1. UPDATE PROCEDURE
+Preserve the existing working release and dependency environment for rollback.
+Deploy the following four files together from the Version 2 folder:
+  cosmathic_app.py      — replace
+  cosmathic_core.py     — replace
+  cosmathic_brokers.py  — add (required broker adapter)
+  requirements.txt    — replace
+Install dependencies using the cloud service's Python environment:
+  python -m pip install -r requirements.txt
+  python -m pip check
+Restart the application using the existing service mechanism.
+
+2. EXISTING CLOUD CONFIGURATION (RETAIN)
 COSMATHIC_HTTPS=1
 COSMATHIC_TRUSTED_ORIGINS=https://devcharts.cosmathic.ai
 COSMATHIC_COOKIE_NAME=cosmathic_dev_session
 COSMATHIC_PERF_MODE=stdout
 Run one worker and one replica for validation, e.g.:
-python -m uvicorn cosmathic_app:app --host 0.0.0.0 --port 8001 --workers 1
-Use the actual service port if different. Enable proxy WebSocket upgrades and preserve public Host; configure trusted proxy forwarding at infrastructure level. Allow outbound TLS to api-feed.dhan.co:443. Re-login after restart. Check /ws/live HTTP 101 and server logs for origin rejection, missing session, accepted socket and Dhan upstream connection. Never log token or cookie values. Multi-worker production requires separate session/feed architecture; this patch does not implement it.
+  python -m uvicorn cosmathic_app:app --host 0.0.0.0 --port 8001 --workers 1
+Use the actual service port if different. Preserve the working reverse proxy,
+WebSocket upgrades and public Host; configure trusted proxy forwarding at
+infrastructure level. Keep existing HTTPS/TLS configuration.
+
+3. OUTBOUND CONNECTIVITY
+Retain existing DHAN API and instrument-master access, including outbound TLS
+to api-feed.dhan.co:443. Allow HTTPS to api.upstox.com and assets.upstox.com
+and outbound WSS to the market-feed endpoint returned by UPSTOX authorization.
+Do not hardcode the dynamically authorized UPSTOX feed URL. Retain existing
+Skyfield ephemeris access/cache configuration. Never log tokens, cookies or
+signed feed URLs.
+
+4. POST-DEPLOYMENT VALIDATION
+Re-login after restart. Test DHAN and UPSTOX separately during market hours.
+- Confirm authentication, instrument search and historical candle loading.
+- Check /ws/live HTTP 101 and server logs for origin rejection, missing session,
+  accepted socket and successful broker upstream connection.
+- Confirm live prices, candle updates, option chain and CE/PE/underlying charts.
+- Check HELIX in Indicators and line/label behaviour when zooming or scrolling.
+- Confirm existing indicators load and compare representative values with local
+  development using the same broker, instrument, timeframe and session.
+- Confirm independent user sessions do not expose each other's data.
+- Check logs for errors without exposing credentials.
+Cloud runtime validation is pending; do not treat local validation as proof of
+cloud readiness or production scalability.
+
+5. ROLLBACK
+If validation fails, restore the complete previous V8.9.3 release and its
+matching dependency environment, restart and re-login. Preserve the working
+proxy and environment settings. Do not mix old and new Python modules.
+Multi-worker production requires separate session/feed architecture; this
+release does not implement it.
