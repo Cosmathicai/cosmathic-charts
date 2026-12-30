@@ -1,55 +1,110 @@
-COSMATHIC TRADER — Version 2 cloud handover
-Application: V9.0-dev22 (HELIX and chart label positioning update)
-Previous cloud release: V8.9.3
+COSMATHIC CHARTS / TRADER — CLOUD HANDOVER
+25 December 2026 | Deployment-only release candidate
+CONFIDENTIAL — authorised COSMATHIC deployment team only.
 
-1. UPDATE PROCEDURE
-Preserve the existing working release and dependency environment for rollback.
-Deploy the following four files together from the Version 2 folder:
-  cosmathic_app.py      — replace
-  cosmathic_core.py     — replace
-  cosmathic_brokers.py  — add (required broker adapter)
-  requirements.txt    — replace
-Install dependencies using the cloud service's Python environment:
+1. RELEASE SCOPE
+This package is derived from the latest local development application
+(QUADRANT V3, 25 Dec). Only the deployment copy has been changed.
+The following indicators are disabled:
+  - QUADRANT
+  - OI MAP (standard)
+  - FEAR & GREED
+  - SPEEDOMETER
+OI MAP ADVANCED remains enabled in the indicator library and uses the shared
+/api/oi-map endpoint. The disabled frontend implementations, registrations,
+saved-appearance controls, polling and tick/crosshair hooks are not served.
+The exclusive QUADRANT and SPEEDOMETER Python blocks are commented out.
+Shared functionality and other tool logic are retained.
+Do not overwrite the separate local development application with this build.
+
+2. FILES TO DEPLOY TOGETHER
+  cosmathic_app.py
+  cosmathic_core.py
+  cosmathic_brokers.py
+  cosmathic_intelligence.py
+  requirements.txt
+Verify SHA256SUMS.txt before installing. Preserve a complete snapshot of the
+actual currently working cloud release, dependency environment and persistent
+data before any change. Do not mix old and new Python modules.
+
+3. DEPENDENCIES AND STARTUP
+Use the existing supported Python environment or a new staging environment.
   python -m pip install -r requirements.txt
   python -m pip check
-Restart the application using the existing service mechanism.
-
-2. EXISTING CLOUD CONFIGURATION (RETAIN)
-COSMATHIC_HTTPS=1
-COSMATHIC_TRUSTED_ORIGINS=https://devcharts.cosmathic.ai
-COSMATHIC_COOKIE_NAME=cosmathic_dev_session
-COSMATHIC_PERF_MODE=stdout
-Run one worker and one replica for validation, e.g.:
+The requirements carry forward the prior handover's dependency pins and add
+pywebpush for the existing optional local-alert transport. The full dependency
+set has not been resolved in this packaging environment; verify on target.
+Retain the existing HTTPS/WSS reverse proxy and service port.
+Example staging launch (use the actual configured port):
   python -m uvicorn cosmathic_app:app --host 0.0.0.0 --port 8001 --workers 1
-Use the actual service port if different. Preserve the working reverse proxy,
-WebSocket upgrades and public Host; configure trusted proxy forwarding at
-infrastructure level. Keep existing HTTPS/TLS configuration.
+Preserve the existing trusted proxy forwarding and public Host settings.
 
-3. OUTBOUND CONNECTIVITY
-Retain existing DHAN API and instrument-master access, including outbound TLS
-to api-feed.dhan.co:443. Allow HTTPS to api.upstox.com and assets.upstox.com
-and outbound WSS to the market-feed endpoint returned by UPSTOX authorization.
-Do not hardcode the dynamically authorized UPSTOX feed URL. Retain existing
-Skyfield ephemeris access/cache configuration. Never log tokens, cookies or
-signed feed URLs.
+4. EXISTING CLOUD SETTINGS (retain; use actual authorised origin)
+  COSMATHIC_HTTPS=1
+  COSMATHIC_TRUSTED_ORIGINS=https://devcharts.cosmathic.ai
+  COSMATHIC_COOKIE_NAME=cosmathic_dev_session
+  COSMATHIC_PERF_MODE=stdout
+  COSMATHIC_ENABLE_LIVE_ORDERS=0
+Do not enable live order execution. This handover is for charting and
+information/alert functionality; broker order submission must remain disabled.
+Use one worker and one replica for validation; this release is not a
+multi-worker/shared-session or production-scale architecture.
+Do not weaken same-origin, authentication, cookie, or TLS protections.
+Persist any required server-side data directories using appropriate private
+storage and access permissions; preserve existing data and keys separately.
+Relevant paths (if configured): COSMATHIC_AGREEMENT_AUDIT_DB,
+COSMATHIC_EPHEMERIS_DIR, COSMATHIC_BRIDGE_LAB_DB,
+COSMATHIC_BRIDGE_V2_DB, COSMATHIC_AXIOM_LAB_DB, COSMATHIC_MOBILE_DIR.
+Do not copy local research databases, tokens, certificates or keys into release.
 
-4. POST-DEPLOYMENT VALIDATION
-Re-login after restart. Test DHAN and UPSTOX separately during market hours.
-- Confirm authentication, instrument search and historical candle loading.
-- Check /ws/live HTTP 101 and server logs for origin rejection, missing session,
-  accepted socket and successful broker upstream connection.
-- Confirm live prices, candle updates, option chain and CE/PE/underlying charts.
-- Check HELIX in Indicators and line/label behaviour when zooming or scrolling.
-- Confirm existing indicators load and compare representative values with local
-  development using the same broker, instrument, timeframe and session.
-- Confirm independent user sessions do not expose each other's data.
-- Check logs for errors without exposing credentials.
-Cloud runtime validation is pending; do not treat local validation as proof of
-cloud readiness or production scalability.
+5. BACKEND / MOBILE SCOPE
+Existing LAB functionality is retained in source, including BRIDGE V1/V2/V3;
+the current private-LAB guard remains in place and is disabled under the
+normal cloud Uvicorn launch. Do not bypass the private-LAB guard. Enabling
+LABs on the cloud is a separate authorised architecture/security task.
+COSMATHIC ALERTS local pairing/mobile HTTPS implementation is retained.
+Installing pywebpush does not enable the private mobile listener: it is
+configured only by the existing local test launcher. No public mobile
+deployment, SMS OTP, VAPID secrets or subscription data are included.
+Cloud mobile delivery requires a separate deployment review.
+Retain authorised DHAN and UPSTOX API/market-feed access, including dynamically
+authorised WSS URLs; do not hardcode returned signed feed URLs. Retain Skyfield
+ephemeris access/cache configuration. Never log credentials, cookies or tokens.
 
-5. ROLLBACK
-If validation fails, restore the complete previous V8.9.3 release and its
-matching dependency environment, restart and re-login. Preserve the working
-proxy and environment settings. Do not mix old and new Python modules.
-Multi-worker production requires separate session/feed architecture; this
-release does not implement it.
+6. STAGING ACCEPTANCE CHECKLIST
+- Verify archive checksums and Python dependency installation.
+- Verify login/disclaimer acceptance, session isolation and logout.
+- Test DHAN and UPSTOX separately in market hours; instrument search,
+  historical candles, same-session recovery, live ticks and WSS upgrades,
+  CE/PE/underlying layouts, expiry selection and chart changes.
+- Verify the indicator library has OI MAP ADVANCED (with functioning heatmap,
+  zones and historical crosshair where supported). Standard OI MAP, QUADRANT,
+  FEAR & GREED and SPEEDOMETER must be absent even after old layout restore.
+- Verify retained EULER, CONFLUENCE, ENERGY, Gann Trend, Fulcrum, Delta Profile,
+  Participation, and other existing tools against the corresponding local
+  development build using identical broker, instrument, timeframe and session.
+- Verify saved chart layouts, theme, indicator controls and drawing tools.
+- Verify no broker order is sent. Verify mobile and private LAB guards
+  are not bypassed and disabled feature routes are not registered.
+- Verify secure cookies, trusted origin and cross-user isolation.
+- Review logs for exceptions, not secrets or private market-account data.
+Do not promote to production until the cloud team approves staging and
+broker-connected regression testing.
+
+7. ROLLBACK
+Restore the full previously running cloud artifact and matching dependency
+environment; restore database snapshots only if migrations/data recovery
+require it. Preserve TLS, reverse proxy and service environment. Restart,
+re-login and repeat the original smoke checks. Do not mix Python versions
+from different release folders.
+
+8. PACKAGING VERIFICATION
+All four Python files parse/compile. Internal imported symbols resolve.
+The full embedded chart JavaScript passes node --check. Standalone QUADRANT
+and SPEEDOMETER routes are absent, while shared OI MAP and EULER remain.
+An offline ASGI import and HTTP smoke test passed (GET / and /api/auth/status
+200; unauthenticated /api/search 401) using pip's vendored requests only as
+a local test substitute, with no application startup/lifespan or broker calls.
+No actual cloud, live-market, browser, multi-user, startup/ephemeris, or
+full dependency installation test was performed in this environment.
+An existing Python invalid-escape warning in embedded JS is non-fatal.

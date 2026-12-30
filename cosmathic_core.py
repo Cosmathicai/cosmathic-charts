@@ -146,7 +146,7 @@ def cosmic_confluence(planets, price):
 # ==================== END COSMIC CONFLUENCE ====================
 
 # ==================== START ASCENDANT TREND ====================
-def native_ascendant_trend(opening_price, opening_time, timestamps, latitude, longitude):
+def native_ascendant_trend(opening_price, opening_time, timestamps, latitude, longitude, closes=None):
     import math
     def asc(stamp):
         jd = stamp / 86400.0 + 2440587.5
@@ -159,13 +159,29 @@ def native_ascendant_trend(opening_price, opening_time, timestamps, latitude, lo
     mapped, harmonic = min(candidates, key=lambda x: abs(x[0]-opening_price))
     previous, movement = first, 0.0
     rows = []
-    for stamp in timestamps:
+    # One degree maps to one price point, as in the existing opening geometry.
+    # Only completed candle closes supplied by the chart can change the harmonic.
+    # Each row uses that candle's original astronomical coordinate, not the last
+    # candle's price or the screen angle. Preserve the previous harmonic state.
+    if closes is not None and (len(closes)!=len(timestamps) or any(not math.isfinite(c) for c in closes)):
+        raise ValueError('Invalid completed Ascendant closes')
+    offset = 0
+    for i, stamp in enumerate(timestamps):
         angle = asc(stamp)
         change = angle-previous
         if change < -180: change += 360
         elif change > 180: change -= 360
         movement += change
-        rows.append(dict(time=stamp,value=mapped+movement))
+        base = mapped+movement
+        if closes is None:
+            # Keep the legacy API behaviour for older clients.
+            rows.append(dict(time=stamp,value=base))
+        else:
+            delta = closes[i]-(base+offset)
+            steps = math.floor(abs(delta)/90)
+            if steps:
+                offset += (90*steps) if delta>0 else (-90*steps)
+            rows.append(dict(time=stamp,value=base+offset,offset=offset))
         previous = angle
     return dict(rows=rows, corrected=harmonic!=0)
 # ==================== END ASCENDANT TREND ====================

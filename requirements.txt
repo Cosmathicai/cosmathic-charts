@@ -11,3 +11,4 @@ tzdata
 upstox-python-sdk==2.32.0
 protobuf==7.37.0
 websocket-client==1.9.2
+pywebpush
